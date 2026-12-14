@@ -2,6 +2,7 @@
 // Ashen Sanctum — Playable 2D Souls-like pixel-art game scene built with pixelcore v0.2.0 (WebGL2 deferred lighting).
 // Controls: A/D or Arrows to walk, Space/W to jump, J/Z/Click to slash, Shift/K to dodge-roll, E to rest at Bonfire, Q for Estus.
 import plan from './plan-data.js';
+import { createKnightCape, drawArmoredKnight, drawHollowSentinel } from './knight.js';
 import {
   createApp, STEP, setFrame, withUrlEnv, bakeScene, blockoutScene, planGrid, Z, OCC_CAST, FACE_MIN_H,
   rampFrom, buildPalette, registerPalette, mixRamps, litRamp, airRamps, hexToLinear, mergeEnv, keyLight,
@@ -9,7 +10,7 @@ import {
   formFlat, formPlane, formRound, formRelief, patternOf, paintSurface,
   Plate, skyGradient, cloudField, starField, discBody, bakeRim, bakeOcclusion, areasFromEmitters,
   createTilemap, createMoverWorld, createPlatformer, createPilot, createVirtualInput, createCamera,
-  createHero, createBiped, createWaveCloth, waveClothAt, waveClothDraw,
+  createWaveCloth, waveClothAt, waveClothDraw,
   createWind, createLife, createLamp, createHanger, createSpan, createCollider, createParticles,
   createWeather, makeStyle, liveStyle, makeRng,
 } from './engine/pixelcore.js';
@@ -484,24 +485,11 @@ const foreStage = {
 };
 
 // ---- 4. Ashen Knight Hero & Patrolling Hollow Sentinel ---------------------------------------------------------
-const AH = px(26), HERO_H = AH >= 20 && AH < FACE_MIN_H + 2 ? FACE_MIN_H + 2 : AH;
+const AH = px(28), HERO_H = AH >= 20 && AH < FACE_MIN_H + 2 ? FACE_MIN_H + 2 : AH;
 const END = Math.ceil(HERO_H / 2);
 const MAP = createTilemap(GRID, { inset: END });
-
-const HERO = createHero({
-  H: HERO_H,
-  skin: KNIGHT_SKIN, top: KNIGHT_STEEL, legs: KNIGHT_LEGS, hair: KNIGHT_HELM,
-  brow: KNIGHT_LEGS[0], outline: 0x0a0c11, head: 0.30, z: Z.HERO,
-  name: 'hero', face: true,
-  cloth: { joint: 'neck', ramp: CRIMSON, n: 7 },
-  ground: (x, y) => MAP.groundBelow(x, y - 2, H),
-});
-
-// Patrolling Hollow Sentinel (second screen bridge guardian)
-const SENTINEL_RIG = createBiped({
-  H: HERO_H + 3, skin: ASH, top: HOLLOW_ARMOR, legs: KNIGHT_LEGS, hair: IRON,
-  brow: 0x0a0c11, outline: 0x0a0c11, head: 0.28, z: Z.ACTOR, face: false,
-});
+const KNIGHT_PAL = { steel: KNIGHT_STEEL, legs: KNIGHT_LEGS, gold: GOLD, fire: FIRE, crimson: CRIMSON, outline: 0x0a0c11 };
+const SENTINEL_PAL = { armor: HOLLOW_ARMOR, iron: IRON, legs: KNIGHT_LEGS, fire: FIRE, gold: GOLD, outline: 0x0a0c11 };
 
 // Tattered Crimson Cathedral Banners (wave cloth)
 const BANNER_L = createWaveCloth({ cols: 5, rows: 7, w: 12, h: 38, pin: 'top' });
@@ -509,10 +497,8 @@ const BANNER_R = createWaveCloth({ cols: 5, rows: 7, w: 12, h: 36, pin: 'top' })
 const BANNER_GATE = createWaveCloth({ cols: 5, rows: 8, w: 13, h: 44, pin: 'top' });
 
 const IDLE = createVirtualInput(['left', 'right', 'up', 'down', 'jump']);
-const STYLE_LIVE = liveStyle(Z.HERO - 0.01);
 const STYLE_CLOTH = liveStyle(Z.PROP - 0.02);
 const STYLE_FIRE = makeStyle({ z: Z.PROP - 0.03, emis: 125, occ: 0 });
-const STYLE_SLASH = makeStyle({ z: Z.HERO - 0.03, emis: 145, occ: 0 });
 const STYLE_GOLD = makeStyle({ z: Z.PROP + 0.04, emis: 112, occ: 0 });
 
 // ---- 5. Minimal Procedural Web Audio (unlocked on user input) --------------------------------------------------
@@ -578,7 +564,7 @@ function updateHud(/** @type {any} */ sim) {
   if (stEl) stEl.style.width = `${Math.max(0, Math.min(100, sim.stamina))}%`;
   if (esEl) esEl.textContent = String(sim.estus);
   if (soEl) soEl.textContent = String(sim.souls);
-  if (snEl) snEl.textContent = sim.sentinel.alive ? `SENTINEL HP ${sim.sentinel.hp}/3` : 'SENTINEL SLAIN';
+  if (snEl) snEl.textContent = sim.sentinel.alive ? `SENTINEL HP ${sim.sentinel.hp}/5` : 'SENTINEL SLAIN';
   if (prEl) {
     const nearBonfire = Math.abs(sim.ctl.anim.x - 182) < 34;
     const nearGate = sim.ctl.anim.x > 820;
@@ -644,38 +630,43 @@ const LIGHTS = [
 
 function createSim(/** @type {any} */ app) {
   const seed = app.seed, demo = !!app.param('demo', false), [sx, sy] = standAt(108), goal = GRID.pxW - px(44);
+  const poseDemo = String(app.param('pose', ''));
   const cam = createCamera({ viewW: W, viewH: H, seed });
 
   const sim = {
     cam, goal, done: false, stuck: 0, t: 0,
     hp: 100, stamina: 100, estus: 3, souls: 120,
-    slashTicks: 0, slashHit: false, rollTicks: 0, rollDir: 1, bonfireGlow: 0, gateReached: false,
-    sentinel: { x: 632, y: 230, vx: 22, facing: -1, hp: 3, alive: true, hurtTicks: 0, attackTicks: 0, phase: 0 },
+    slashTicks: 0, slashMax: 20, slashHit: false, comboStep: 1, comboWindow: 0, slamImpact: false,
+    rollTicks: 0, rollMax: 16, rollDir: 1, restTicks: 0, hitstop: 0, bonfireGlow: 0, gateReached: false,
+    runDist: 0, cape: createKnightCape(7), windOut: new Float32Array(2),
+    sentinel: { x: 632, y: 230, vx: 22, facing: -1, hp: 5, alive: true, hurtTicks: 0, attackTicks: 0, phase: 0 },
     world: /** @type {any} */ (null), ctl: /** @type {any} */ (null), pilot: /** @type {any} */ (null),
     life: /** @type {any} */ (null), wind: /** @type {any} */ (null), ps: /** @type {any} */ (null),
     emberId: 0, soulId: 0,
     reset() {
       sim.t = 0; sim.done = false; sim.stuck = 0;
       sim.hp = 100; sim.stamina = 100; sim.estus = 3; sim.souls = 120;
-      sim.slashTicks = 0; sim.slashHit = false; sim.rollTicks = 0; sim.bonfireGlow = 0; sim.gateReached = false;
-      sim.sentinel = { x: 632, y: 230, vx: 22, facing: -1, hp: 3, alive: true, hurtTicks: 0, attackTicks: 0, phase: 0 };
+      sim.slashTicks = 0; sim.slashMax = 20; sim.slashHit = false; sim.comboStep = 1; sim.comboWindow = 0; sim.slamImpact = false;
+      sim.rollTicks = 0; sim.rollMax = 16; sim.restTicks = 0; sim.hitstop = 0; sim.bonfireGlow = 0; sim.gateReached = false;
+      sim.runDist = 0;
+      sim.sentinel = { x: 632, y: 230, vx: 22, facing: -1, hp: 5, alive: true, hurtTicks: 0, attackTicks: 0, phase: 0 };
 
       sim.world = createMoverWorld(MAP);
       sim.ctl = createPlatformer(sim.world, sx - 4, sy - 16, { onEvent: (/** @type {string} */ type, /** @type {any} */ e) => app.events.emit(type, e) });
       sim.pilot = createPilot(sim.ctl, [{ to: goal }], { onEvent: (/** @type {string} */ type) => { if (type === 'stuck') sim.stuck++; } });
-      HERO.reset(sim.ctl.anim.x, sim.ctl.anim.y, 1);
+      sim.cape.reset(sim.ctl.anim.x, sim.ctl.anim.y - 18, 1);
 
       sim.wind = createWind({ x: S.len(12), gust: S.len(18), seed });
       ENV.areas.length = 0;
       ENV.areas.push(...bg1Areas);
-      sim.ps = createParticles({ max: 220, seed });
+      sim.ps = createParticles({ max: 260, seed });
       sim.emberId = sim.ps.define({
         colors: [FIRE[4], FIRE[3], FIRE[2], FIRE[1]],
-        life: [0.6, 1.5], speed: [12, 28], dir: [-110, -70], gravity: -16, drag: 0.4, size: [1, 2], blend: 'add',
+        life: [0.45, 1.3], speed: [16, 46], dir: [-130, -50], gravity: -12, drag: 0.45, size: [1, 2], blend: 'add',
       });
       sim.soulId = sim.ps.define({
         colors: [GOLD[4], GOLD[3], GOLD[2]],
-        life: [0.5, 1.3], speed: [22, 58], dir: [0, 360], gravity: -28, drag: 1.2, size: [2, 3], blend: 'add',
+        life: [0.5, 1.3], speed: [22, 62], dir: [0, 360], gravity: -28, drag: 1.2, size: [2, 3], blend: 'add',
       });
 
       const col = createCollider({ tilemap: MAP });
@@ -719,26 +710,52 @@ function createSim(/** @type {any} */ app) {
       sim.t += dt;
       const { world, ctl, pilot, life, wind, ps, sentinel } = sim;
 
-      // Consume Souls-like actions
+      // Crisp hitstop freeze frame on heavy greatsword impacts
+      if (sim.hitstop > 0) {
+        sim.hitstop--;
+        ps.update(dt * 0.35);
+        cam.update(dt, ctl.body);
+        return;
+      }
+
+      // Optional URL pose showcase for automated screenshot verification
+      const tick = Math.round(sim.t / STEP);
+      if (poseDemo === 'slash1' && tick === 48) { sim.comboStep = 1; sim.slashMax = 20; sim.slashTicks = 12; }
+      if (poseDemo === 'slash3' && tick === 48) { sim.comboStep = 3; sim.slashMax = 26; sim.slashTicks = 14; }
+
+      // Consume 3-Hit Greatsword Combo & Souls-like actions
       if (actionQueue.slash) {
         actionQueue.slash = false;
-        if (sim.slashTicks <= 0 && sim.stamina >= 22) {
-          sim.slashTicks = 14; sim.slashHit = false; sim.stamina -= 22;
+        const canChain = sim.slashTicks > 0 && sim.slashTicks <= 8;
+        if ((sim.slashTicks <= 0 || canChain) && sim.rollTicks <= 0 && sim.stamina >= 18) {
+          sim.restTicks = 0;
+          if (canChain || sim.comboWindow > 0) sim.comboStep = (sim.comboStep % 3) + 1;
+          else sim.comboStep = 1;
+          sim.slashMax = sim.comboStep === 3 ? 26 : 20;
+          sim.slashTicks = sim.slashMax;
+          sim.comboWindow = sim.slashMax + 20;
+          sim.slashHit = false;
+          sim.slamImpact = false;
+          sim.stamina = Math.max(0, sim.stamina - (sim.comboStep === 3 ? 24 : 18));
           playSfx('slash');
         }
       }
       if (actionQueue.roll) {
         actionQueue.roll = false;
-        if (sim.rollTicks <= 0 && sim.stamina >= 26) {
-          sim.rollTicks = 15; sim.rollDir = ctl.anim.facing || 1; sim.stamina -= 26;
+        if (sim.rollTicks <= 0 && sim.stamina >= 24) {
+          sim.restTicks = 0; sim.slashTicks = 0;
+          sim.rollMax = 16; sim.rollTicks = 16;
+          sim.rollDir = ctl.anim.facing || 1;
+          sim.stamina = Math.max(0, sim.stamina - 24);
+          ps.burst(sim.emberId, ctl.anim.x, ctl.anim.y - 2, 5);
           playSfx('roll');
         }
       }
       if (actionQueue.bonfire) {
         actionQueue.bonfire = false;
-        if (Math.abs(ctl.anim.x - 182) < 38) {
-          sim.hp = 100; sim.stamina = 100; sim.estus = 3; sim.bonfireGlow = 40;
-          ps.burst(sim.soulId, 182, 220, 26);
+        if (Math.abs(ctl.anim.x - 182) < 42) {
+          sim.hp = 100; sim.stamina = 100; sim.estus = 3; sim.bonfireGlow = 48; sim.restTicks = 90;
+          ps.burst(sim.soulId, 182, 220, 28);
           playSfx('bonfire');
           showBanner('BONFIRE LIT', 'HP & ESTUS FLASK RESTORED');
         }
@@ -747,24 +764,45 @@ function createSim(/** @type {any} */ app) {
         actionQueue.estus = false;
         if (sim.estus > 0 && sim.hp < 100) {
           sim.estus -= 1; sim.hp = Math.min(100, sim.hp + 45);
-          ps.burst(sim.soulId, ctl.anim.x, ctl.anim.y - 14, 16);
+          ps.burst(sim.soulId, ctl.anim.x, ctl.anim.y - 14, 18);
           playSfx('estus');
         }
       }
 
-      // Stamina regen
-      if (sim.slashTicks <= 0 && sim.rollTicks <= 0) sim.stamina = Math.min(100, sim.stamina + 30 * dt);
+      // Stamina regen & timers
+      if (sim.slashTicks <= 0 && sim.rollTicks <= 0) sim.stamina = Math.min(100, sim.stamina + 34 * dt);
       if (sim.slashTicks > 0) sim.slashTicks--;
+      if (sim.comboWindow > 0) sim.comboWindow--;
       if (sim.bonfireGlow > 0) sim.bonfireGlow--;
+      if (sim.restTicks > 0) {
+        if (Math.abs(ctl.anim.vx) > 6 || !ctl.anim.grounded) sim.restTicks = 0;
+        else sim.restTicks--;
+      }
 
       world.update(dt);
       if (demo) pilot.update(dt);
       ctl.update(dt, demo ? pilot.input : input);
 
-      // Dodge-roll velocity impulse
+      // Forward lunge during active sword-swing frames + ground impact on Combo 3 Overhead Slam!
+      if (sim.slashTicks > 0) {
+        const p = 1 - sim.slashTicks / Math.max(1, sim.slashMax);
+        const f = ctl.anim.facing || 1;
+        if (p >= 0.24 && p <= 0.52) {
+          ctl.body.x = Math.max(END, Math.min(GRID.pxW - END - 8, ctl.body.x + f * (sim.comboStep === 3 ? 1.8 : 1.35)));
+        }
+        if (sim.comboStep === 3 && p >= 0.52 && !sim.slamImpact) {
+          sim.slamImpact = true;
+          ps.burst(sim.emberId, ctl.anim.x + f * 20, ctl.anim.y - 3, 22);
+          ps.burst(sim.soulId, ctl.anim.x + f * 20, ctl.anim.y - 5, 10);
+          cam.shake?.(4.5, 0.16);
+          playSfx('hit');
+        }
+      }
+
+      // Dodge-roll armored somersault impulse
       if (sim.rollTicks > 0) {
         sim.rollTicks--;
-        ctl.body.x = Math.max(END, Math.min(GRID.pxW - END - 8, ctl.body.x + sim.rollDir * 2.6));
+        ctl.body.x = Math.max(END, Math.min(GRID.pxW - END - 8, ctl.body.x + sim.rollDir * 2.8));
       }
 
       if (ctl.body.y > GRID.pxH + px(40)) { ctl.body.x = sx - 4; ctl.body.y = sy - 16; }
@@ -776,21 +814,28 @@ function createSim(/** @type {any} */ app) {
         }
       }
 
+      // Track armored run distance & update billowing crimson cape
+      if (ctl.anim.grounded && Math.abs(ctl.anim.vx) > 8) sim.runDist += Math.abs(ctl.anim.vx) * dt;
+      const wOut = sim.windOut;
+      wind.sample(ctl.anim.x, ctl.anim.y - 16, wOut);
+      const capeAnchorX = ctl.anim.x - (ctl.anim.facing || 1) * 3;
+      const capeAnchorY = sim.rollTicks > 0 ? ctl.anim.y - 10 : ctl.anim.y - 19;
+      sim.cape.update(dt, capeAnchorX, capeAnchorY, ctl.anim.facing || 1, wOut[0] - ctl.anim.vx * 0.4, sim.t);
+
       // Bonfire & brazier ember streams (deterministic by tick)
-      const tick = Math.round(sim.t / STEP);
       if (tick % 6 === 0) ps.burst(sim.emberId, 182 + ((tick % 5) - 2), 220, 1);
       if (tick % 8 === 0) ps.burst(sim.emberId, 668 + ((tick % 3) - 1), 178, 1);
       ps.update(dt);
 
-      // Update Patrolling Hollow Sentinel
+      // Update Patrolling Armored Hollow Sentinel
       if (sentinel.alive) {
         const dx = ctl.anim.x - sentinel.x;
         const dist = Math.abs(dx);
         if (sentinel.hurtTicks > 0) sentinel.hurtTicks--;
-        else if (dist < 115 && !demo) {
+        else if (dist < 125 && !demo) {
           sentinel.facing = dx >= 0 ? 1 : -1;
-          if (dist > 24) sentinel.x += sentinel.facing * 28 * dt;
-          else if (sentinel.attackTicks <= 0) sentinel.attackTicks = 36;
+          if (dist > 26 && sentinel.attackTicks <= 0) sentinel.x += sentinel.facing * 26 * dt;
+          else if (sentinel.attackTicks <= 0) sentinel.attackTicks = 38;
         } else {
           sentinel.x += sentinel.vx * dt;
           if (sentinel.x < 548) { sentinel.x = 548; sentinel.vx = 22; sentinel.facing = 1; }
@@ -798,43 +843,42 @@ function createSim(/** @type {any} */ app) {
         }
         sentinel.x = Math.max(528, Math.min(760, sentinel.x));
         sentinel.y = MAP.groundBelow(sentinel.x, 200, H) ?? 238;
-        sentinel.phase += dt * 4.5;
+        sentinel.phase += dt * (sentinel.attackTicks > 0 ? 1.5 : 4.2);
 
-        // Sentinel strike hit check (respects dodge-roll invulnerability)
+        // Sentinel Halberd cleave hit check (respects dodge-roll invulnerability)
         if (sentinel.attackTicks > 0) {
           sentinel.attackTicks--;
-          if (sentinel.attackTicks === 14 && dist < 28 && sim.rollTicks <= 0 && !demo) {
+          if (sentinel.attackTicks === 14 && dist < 30 && sim.rollTicks <= 0 && !demo) {
             sim.hp = Math.max(10, sim.hp - 18);
+            cam.shake?.(3.5, 0.14);
             playSfx('hit');
           }
         }
-        // Knight sword slash hit check
-        if (sim.slashTicks > 4 && sim.slashTicks < 12 && !sim.slashHit) {
-          const hitX = ctl.anim.x + ctl.anim.facing * 20;
-          if (Math.abs(hitX - sentinel.x) < 28 && Math.abs(ctl.anim.y - sentinel.y) < 26) {
-            sim.slashHit = true;
-            sentinel.hp -= 1;
-            sentinel.hurtTicks = 14;
-            sentinel.x += ctl.anim.facing * 12;
-            ps.burst(sim.emberId, sentinel.x, sentinel.y - 14, 14);
-            playSfx('hit');
-            if (sentinel.hp <= 0) {
-              sentinel.alive = false;
-              sim.souls += 450;
-              ps.burst(sim.soulId, sentinel.x, sentinel.y - 14, 34);
-              showBanner('FOE VANQUISHED', '+450 SOULS ACQUIRED');
+        // Knight 3-Hit Greatsword hit check (Combo 3 deals 2 damage!)
+        if (sim.slashTicks > 0 && !sim.slashHit) {
+          const p = 1 - sim.slashTicks / Math.max(1, sim.slashMax);
+          if (p >= 0.28 && p <= 0.62) {
+            const reach = sim.comboStep === 3 ? 34 : 28;
+            const hitX = ctl.anim.x + (ctl.anim.facing || 1) * 18;
+            if (Math.abs(hitX - sentinel.x) < reach && Math.abs(ctl.anim.y - sentinel.y) < 30) {
+              sim.slashHit = true;
+              const dmg = sim.comboStep === 3 ? 2 : 1;
+              sentinel.hp -= dmg;
+              sentinel.hurtTicks = 16;
+              sentinel.x += (ctl.anim.facing || 1) * (sim.comboStep === 3 ? 18 : 11);
+              sim.hitstop = sim.comboStep === 3 ? 5 : 3;
+              cam.shake?.(sim.comboStep === 3 ? 5.0 : 2.8, 0.14);
+              ps.burst(sim.emberId, sentinel.x, sentinel.y - 16, sim.comboStep === 3 ? 24 : 14);
+              playSfx('hit');
+              if (sentinel.hp <= 0) {
+                sentinel.alive = false;
+                sim.souls += 450;
+                ps.burst(sim.soulId, sentinel.x, sentinel.y - 16, 40);
+                showBanner('FOE VANQUISHED', '+450 SOULS ACQUIRED');
+              }
             }
           }
         }
-        // Animate Hollow Sentinel biped pose
-        const stride = Math.sin(sentinel.phase) * 0.22;
-        SENTINEL_RIG.pose.facing = sentinel.facing;
-        SENTINEL_RIG.pose.legs = 'free';
-        SENTINEL_RIG.pose.fnu = stride; SENTINEL_RIG.pose.ffu = -stride;
-        SENTINEL_RIG.pose.fnv = 0; SENTINEL_RIG.pose.ffv = 0;
-        SENTINEL_RIG.pose.hnu = sentinel.attackTicks > 12 ? 0.35 : 0.14;
-        SENTINEL_RIG.pose.hnv = sentinel.attackTicks > 12 ? -0.35 : -0.05;
-        SENTINEL_RIG.build();
       }
 
       // Animate waving crimson cathedral banners in the sanctuary wind
@@ -842,7 +886,6 @@ function createSim(/** @type {any} */ app) {
       waveClothAt(BANNER_R, sim.t * 0.38 + 0.35, { amp: 2.5, waves: 1.4, sag: 0.08 });
       waveClothAt(BANNER_GATE, sim.t * 0.35 + 0.7, { amp: 3.0, waves: 1.6, sag: 0.08 });
 
-      HERO.update(dt, ctl.anim, wind.sample);
       life.actor(ctl.body, ctl.anim.vx, ctl.anim.vy);
       life.update(dt, cam);
       cam.update(dt, ctl.body);
@@ -853,7 +896,7 @@ function createSim(/** @type {any} */ app) {
   return sim;
 }
 
-// ---- 8. Render Live Souls-like Details (Flames, Banners, Sword, Sentinel, Fog Gate Wisps) ----------------------
+// ---- 8. Render Live Souls-like Details (Flames, Banners, Armored Knight, Sentinel, Fog Gate) -------------------
 function drawFlameCluster(/** @type {any} */ b, /** @type {number} */ cx, /** @type {number} */ baseY, /** @type {number} */ t, /** @type {number} */ scale = 1) {
   b.style(STYLE_FIRE);
   const f1 = Math.round(Math.sin(t * 11) * 1.6);
@@ -913,40 +956,20 @@ function level(/** @type {any} */ app) {
         b.rect(wx, 232 - (wy - 116), 3, 14, GOLD[3]);
       }
 
-      // 5. Patrolling Hollow Sentinel + iron halberd
+      // 5. Patrolling Armored Hollow Sentinel + Heavy Halberd
       if (sim.sentinel.alive) {
-        const sx = Math.round(sim.sentinel.x), sy = Math.round(sim.sentinel.y), sf = sim.sentinel.facing;
-        SENTINEL_RIG.draw(r, sx, sy);
-        b.style(STYLE_LIVE);
-        // Iron halberd held by Sentinel
-        const hx = sx + sf * 7, hy = sy - 14;
-        const swingOff = sim.sentinel.attackTicks > 10 ? sf * 8 : 0;
-        b.line(hx - sf * 4, hy + 8, hx + sf * 6 + swingOff, hy - 14, 1, IRON[3]);
-        b.tri(hx + sf * 6 + swingOff, hy - 15, hx + sf * 11 + swingOff, hy - 10, hx + sf * 4 + swingOff, hy - 8, IRON[4]);
-        // Glowing hollow eye
-        b.style(STYLE_FIRE);
-        b.rect(sx + sf * 2, sy - 23, 2, 1, FIRE[3]);
+        drawHollowSentinel(b, sim.sentinel, SENTINEL_PAL);
       }
 
-      // 6. Ashen Knight Hero + Steel Broadsword + Sweeping Slash Arc
-      HERO.draw(r);
-      const A = sim.ctl.anim, hx = Math.round(A.x), hy = Math.round(A.y), f = A.facing || 1;
-      b.style(STYLE_LIVE);
-      if (sim.slashTicks > 0) {
-        // Active sword sweep & glowing ember-steel slash arc
-        const p = 1 - sim.slashTicks / 14;
-        const ang = -1.2 + p * 2.3;
-        const tx = Math.round(hx + f * Math.cos(ang) * 22);
-        const ty = Math.round(hy - 13 + Math.sin(ang) * 16);
-        b.line(hx + f * 3, hy - 13, tx, ty, 2, KNIGHT_STEEL[4]);
-        b.style(STYLE_SLASH);
-        b.tri(hx + f * 6, hy - 22, hx + f * 24, hy - 13, hx + f * 12, hy - 4, GOLD[4]);
-        b.tri(hx + f * 10, hy - 20, hx + f * 22, hy - 13, hx + f * 14, hy - 6, FIRE[3]);
-      } else {
-        // Broadsword carried ready at the knight's side
-        b.line(hx + f * 4, hy - 12, hx + f * 14, hy - 20, 2, KNIGHT_STEEL[4]);
-        b.line(hx + f * 4, hy - 14, hx + f * 7, hy - 10, 1, GOLD[2]);
-      }
+      // 6. Armored Ashen Knight Hero + Billowing Crimson Cape + 3-Hit Greatsword Combo
+      const A = sim.ctl.anim;
+      drawArmoredKnight(b, {
+        x: A.x, y: A.y, vx: A.vx, vy: A.vy, facing: A.facing || 1, grounded: !!A.grounded,
+        t: sim.t, runDist: sim.runDist,
+        slashTicks: sim.slashTicks, slashMax: sim.slashMax, comboStep: sim.comboStep,
+        rollTicks: sim.rollTicks, rollMax: sim.rollMax, rollDir: sim.rollDir,
+        restTicks: sim.restTicks, cape: sim.cape,
+      }, KNIGHT_PAL);
 
       // 7. Front kits, particles, weather, lights & spill areas
       sim.life.draw(b, 1);
@@ -959,7 +982,7 @@ function level(/** @type {any} */ app) {
       const A = sim.ctl.anim;
       return {
         x: Math.round(A.x), y: Math.round(A.y), vx: Math.round(A.vx), vy: Math.round(A.vy),
-        grounded: !!A.grounded, state: A.state, pose: HERO.states.state,
+        grounded: !!A.grounded, state: A.state, pose: sim.slashTicks > 0 ? `combo${sim.comboStep}` : (sim.rollTicks > 0 ? 'roll' : A.state),
         camX: Math.round(sim.cam.x), goal: sim.goal, inset: END, done: sim.done, stuck: sim.stuck,
         hp: sim.hp, souls: sim.souls, sentinelAlive: sim.sentinel.alive,
         warnings: [...B.warnings, ...sim.life.warnings], lamps: LIGHTS.length, regions: B.regions.length,
@@ -968,8 +991,8 @@ function level(/** @type {any} */ app) {
     },
     boxes() {
       const A = sim.ctl.anim;
-      const list = [{ name: 'hero', role: 'hero', state: HERO.states.state, x: A.x - px(8), y: A.y - HERO_H - 2, w: px(16), h: HERO_H + 2 }];
-      if (sim.sentinel.alive) list.push({ name: 'sentinel', role: 'npc', state: 'patrol', x: sim.sentinel.x - px(8), y: sim.sentinel.y - HERO_H - 4, w: px(16), h: HERO_H + 4 });
+      const list = [{ name: 'hero', role: 'hero', state: sim.slashTicks > 0 ? `combo${sim.comboStep}` : A.state, x: A.x - px(9), y: A.y - HERO_H - 2, w: px(18), h: HERO_H + 2 }];
+      if (sim.sentinel.alive) list.push({ name: 'sentinel', role: 'npc', state: 'patrol', x: sim.sentinel.x - px(9), y: sim.sentinel.y - HERO_H - 4, w: px(18), h: HERO_H + 4 });
       return list;
     },
   };
