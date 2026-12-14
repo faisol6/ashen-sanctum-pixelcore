@@ -601,7 +601,8 @@ function standAt(/** @type {number} */ x) {
 
 // Track extra Souls-like action key edges & on-screen pad controls cleanly in browser
 const actionQueue = { slash: false, roll: false, bonfire: false, estus: false };
-const padHold = { left: false, right: false, jump: false };
+let activeInput = /** @type {any} */ (null);
+const PAD_KEY_MAP = { left: 'ArrowLeft', right: 'ArrowRight', jump: 'Space' };
 if (typeof window !== 'undefined') {
   window.addEventListener('keydown', (e) => {
     if (e.repeat) return;
@@ -618,7 +619,11 @@ if (typeof window !== 'undefined') {
   });
   for (const btn of document.querySelectorAll('.pad-btn[data-hold]')) {
     const key = /** @type {'left'|'right'|'jump'} */ (btn.getAttribute('data-hold'));
-    const set = (/** @type {boolean} */ on) => { padHold[key] = on; btn.classList.toggle('active', on); };
+    const code = PAD_KEY_MAP[key];
+    const set = (/** @type {boolean} */ on) => {
+      btn.classList.toggle('active', on);
+      activeInput?.handleKey?.(code, on);
+    };
     btn.addEventListener('pointerdown', (e) => { e.preventDefault(); set(true); document.getElementById('view')?.focus(); });
     btn.addEventListener('pointerup', () => set(false));
     btn.addEventListener('pointerleave', () => set(false));
@@ -628,17 +633,6 @@ if (typeof window !== 'undefined') {
     const act = /** @type {'slash'|'roll'|'bonfire'|'estus'} */ (btn.getAttribute('data-act'));
     btn.addEventListener('pointerdown', (e) => { e.preventDefault(); actionQueue[act] = true; document.getElementById('view')?.focus(); });
   }
-}
-
-/** Merge keyboard input with on-screen pad holds */
-function mergedInput(/** @type {any} */ inp) {
-  if (!padHold.left && !padHold.right && !padHold.jump) return inp;
-  return {
-    down: (/** @type {string} */ k) => Boolean(inp?.down?.(k) || (k === 'left' && padHold.left) || (k === 'right' && padHold.right) || (k === 'jump' && padHold.jump)),
-    pressed: (/** @type {string} */ k) => Boolean(inp?.pressed?.(k) || (k === 'jump' && padHold.jump)),
-    released: (/** @type {string} */ k) => Boolean(inp?.released?.(k)),
-    axis: (/** @type {string} */ a, /** @type {string} */ b) => (inp?.axis?.(a, b) || 0) + (a === 'left' && padHold.left ? -1 : 0) + (b === 'right' && padHold.right ? 1 : 0),
-  };
 }
 
 const LIGHTS = [
@@ -891,7 +885,7 @@ function level(/** @type {any} */ app) {
       app.renderer.preloadPalette('ashen');
       app.setLayers(baked);
     },
-    update(/** @type {number} */ dt) { sim.step(dt, mergedInput(app.input)); },
+    update(/** @type {number} */ dt) { sim.step(dt, app.input); },
     time(/** @type {number} */ t) {
       sim.reset();
       for (let i = 0, n = Math.round(t / STEP); i < n; i++) sim.step(STEP, IDLE);
@@ -989,6 +983,7 @@ const app = await createApp({
 });
 const page = /** @type {any} */ (globalThis).__px;
 if (page) { page.life = () => lifeStats(); page.lights = () => LIGHTS; }
+activeInput = app.input;
 app.start();
 if (typeof document !== 'undefined') document.getElementById('loading')?.classList.add('hide');
 canvas.focus();
