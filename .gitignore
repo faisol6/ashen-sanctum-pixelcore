@@ -1,0 +1,7 @@
+.t0
+shots/rounds/
+shots/first*.png
+shots/plan.png
+shots/single_*.png
+shots/LOG.md
+.DS_Store

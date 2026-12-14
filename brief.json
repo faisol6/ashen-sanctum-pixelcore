@@ -1,0 +1,304 @@
+{
+  "size": [480, 270],
+  "scene": [2, 1],
+  "start": [0.11, 1],
+  "planes": ["bg1", "bg2", "bg3"],
+  "backdrop": true,
+  "shapes": [
+    {
+      "id": "bg3_mountains",
+      "plane": "bg3",
+      "outline": [
+        [0.0, 0.42], [0.06, 0.26], [0.14, 0.34], [0.21, 0.14], [0.235, 0.14],
+        [0.25, 0.32], [0.34, 0.28], [0.44, 0.38], [0.54, 0.20], [0.60, 0.14],
+        [0.64, 0.22], [0.76, 0.34], [0.88, 0.20], [0.95, 0.32], [1.0, 0.38],
+        [1.0, 0.90], [0.0, 0.90]
+      ],
+      "tone": "#485c68",
+      "form": "flat",
+      "pattern": "none",
+      "role": "mass"
+    },
+    {
+      "id": "bg2_nave_left",
+      "plane": "bg2",
+      "box": [0.02, 0.18, 0.11, 0.72],
+      "tone": "#526068",
+      "form": "relief",
+      "pattern": { "kind": "courses", "cell": 0.06 },
+      "edge": { "kind": "chip", "amp": 0.012, "cell": 0.04 },
+      "role": "mass"
+    },
+    {
+      "id": "bg2_nave_mid",
+      "plane": "bg2",
+      "box": [0.26, 0.14, 0.13, 0.76],
+      "tone": "#505e66",
+      "form": "relief",
+      "pattern": { "kind": "courses", "cell": 0.06 },
+      "edge": { "kind": "chip", "amp": 0.012, "cell": 0.04 },
+      "role": "mass"
+    },
+    {
+      "id": "bg2_nave_right",
+      "plane": "bg2",
+      "box": [0.60, 0.16, 0.18, 0.74],
+      "tone": "#4e5c64",
+      "form": "relief",
+      "pattern": { "kind": "courses", "cell": 0.06 },
+      "edge": { "kind": "chip", "amp": 0.012, "cell": 0.04 },
+      "role": "mass"
+    },
+    {
+      "id": "bg1_buttress_left",
+      "plane": "bg1",
+      "box": [0.10, 0.38, 0.09, 0.52],
+      "tone": "#4a5458",
+      "form": "relief",
+      "pattern": { "kind": "courses", "cell": 0.05 },
+      "edge": { "kind": "chip", "amp": 0.01, "cell": 0.035 },
+      "role": "mass"
+    },
+    {
+      "id": "bg1_abbey_wall",
+      "plane": "bg1",
+      "box": [0.41, 0.28, 0.14, 0.62],
+      "tone": "#485256",
+      "form": "relief",
+      "pattern": { "kind": "courses", "cell": 0.05 },
+      "edge": { "kind": "chip", "amp": 0.01, "cell": 0.035 },
+      "role": "mass"
+    },
+    {
+      "id": "bg1_abbey_window",
+      "plane": "bg1",
+      "box": [0.465, 0.44, 0.025, 0.10],
+      "tone": "#e8a254",
+      "form": "flat",
+      "pattern": "none",
+      "role": "light",
+      "emis": 100
+    },
+    {
+      "id": "bg1_ruin_right",
+      "plane": "bg1",
+      "box": [0.74, 0.24, 0.16, 0.66],
+      "tone": "#465054",
+      "form": "relief",
+      "pattern": { "kind": "courses", "cell": 0.05 },
+      "edge": { "kind": "chip", "amp": 0.01, "cell": 0.035 },
+      "role": "mass"
+    },
+    {
+      "id": "ground_left",
+      "plane": "play",
+      "box": [0.0, 0.88, 0.46, 0.12],
+      "tone": "#5a6066",
+      "form": "relief",
+      "pattern": { "kind": "courses", "cell": 0.05 },
+      "role": "mass",
+      "cast": "slab"
+    },
+    {
+      "id": "ground_bridge",
+      "plane": "play",
+      "box": [0.46, 0.85, 0.20, 0.15],
+      "tone": "#5e6468",
+      "form": "relief",
+      "pattern": { "kind": "courses", "cell": 0.05 },
+      "role": "mass",
+      "cast": "slab"
+    },
+    {
+      "id": "ground_right",
+      "plane": "play",
+      "box": [0.66, 0.88, 0.34, 0.12],
+      "tone": "#5a6066",
+      "form": "relief",
+      "pattern": { "kind": "courses", "cell": 0.05 },
+      "role": "mass",
+      "cast": "slab"
+    },
+    {
+      "id": "bonfire_arch",
+      "plane": "play",
+      "box": [0.02, 0.22, 0.065, 0.66],
+      "tone": "#60686e",
+      "form": "relief",
+      "pattern": { "kind": "courses", "cell": 0.045 },
+      "edge": { "kind": "chip", "amp": 0.012, "cell": 0.03 },
+      "role": "mass",
+      "cast": "form"
+    },
+    {
+      "id": "bonfire_mound",
+      "plane": "play",
+      "box": [0.165, 0.82, 0.045, 0.06],
+      "tone": "#4a4e52",
+      "form": { "kind": "round", "of": "dome" },
+      "pattern": { "kind": "clumps", "cell": 0.025 },
+      "role": "mass",
+      "cast": "none"
+    },
+    {
+      "id": "bonfire_flame",
+      "plane": "play",
+      "box": [0.18, 0.77, 0.016, 0.05],
+      "tone": "#ffa84a",
+      "form": "flat",
+      "pattern": "none",
+      "role": "light",
+      "emis": 115,
+      "cast": "none"
+    },
+    {
+      "id": "mid_pillar",
+      "plane": "play",
+      "box": [0.33, 0.20, 0.055, 0.68],
+      "tone": "#666e74",
+      "form": { "kind": "round", "of": "cylinder" },
+      "pattern": { "kind": "courses", "cell": 0.045 },
+      "edge": { "kind": "chip", "amp": 0.008, "cell": 0.03 },
+      "role": "mass",
+      "cast": "form"
+    },
+    {
+      "id": "mid_lintel",
+      "plane": "play",
+      "box": [0.32, 0.14, 0.24, 0.09],
+      "tone": "#5c646a",
+      "form": "relief",
+      "pattern": { "kind": "courses", "cell": 0.045 },
+      "edge": { "kind": "chip", "amp": 0.01, "cell": 0.03 },
+      "role": "mass",
+      "cast": "form"
+    },
+    {
+      "id": "bridge_pillar",
+      "plane": "play",
+      "box": [0.51, 0.20, 0.055, 0.65],
+      "tone": "#626a70",
+      "form": { "kind": "round", "of": "cylinder" },
+      "pattern": { "kind": "courses", "cell": 0.045 },
+      "edge": { "kind": "chip", "amp": 0.008, "cell": 0.03 },
+      "role": "mass",
+      "cast": "form"
+    },
+    {
+      "id": "sanctum_plinth",
+      "plane": "play",
+      "box": [0.67, 0.62, 0.045, 0.26],
+      "tone": "#5c646a",
+      "form": "relief",
+      "pattern": { "kind": "courses", "cell": 0.04 },
+      "edge": { "kind": "chip", "amp": 0.008, "cell": 0.025 },
+      "role": "mass",
+      "cast": "none"
+    },
+    {
+      "id": "brazier_flame",
+      "plane": "play",
+      "box": [0.683, 0.58, 0.018, 0.04],
+      "tone": "#ff9e42",
+      "form": "flat",
+      "pattern": "none",
+      "role": "light",
+      "emis": 112,
+      "cast": "none"
+    },
+    {
+      "id": "altar_gate",
+      "plane": "play",
+      "box": [0.84, 0.26, 0.11, 0.62],
+      "tone": "#646c74",
+      "form": "relief",
+      "pattern": { "kind": "courses", "cell": 0.045 },
+      "edge": { "kind": "chip", "amp": 0.01, "cell": 0.03 },
+      "role": "mass",
+      "cast": "none"
+    },
+    {
+      "id": "fog_gate_veil",
+      "plane": "play",
+      "box": [0.865, 0.42, 0.06, 0.46],
+      "tone": "#e6c882",
+      "form": "flat",
+      "pattern": { "kind": "streaks", "cell": 0.03 },
+      "role": "light",
+      "emis": 100,
+      "cast": "none"
+    },
+    {
+      "id": "fore_canopy_left",
+      "plane": "fore",
+      "outline": [
+        [0.0, 0.0], [0.16, 0.0], [0.10, 0.10], [0.05, 0.24], [0.025, 0.50], [0.0, 0.54]
+      ],
+      "tone": "#20242c",
+      "form": "flat",
+      "pattern": "none",
+      "edge": { "kind": "chip", "amp": 0.012, "cell": 0.03 },
+      "role": "mass",
+      "unlit": true
+    },
+    {
+      "id": "fore_ruin_low",
+      "plane": "fore",
+      "outline": [
+        [0.0, 0.94], [0.12, 0.90], [0.18, 0.96], [0.36, 0.93], [0.48, 0.97],
+        [0.64, 0.92], [0.76, 0.96], [0.92, 0.90], [1.0, 0.93], [1.0, 1.0], [0.0, 1.0]
+      ],
+      "tone": "#1b1f26",
+      "form": "flat",
+      "pattern": "none",
+      "edge": { "kind": "chip", "amp": 0.01, "cell": 0.03 },
+      "role": "mass",
+      "unlit": true
+    },
+    {
+      "id": "hero",
+      "plane": "play",
+      "box": [0.10, 0.78, 0.025, 0.10],
+      "tone": "#8a929c",
+      "form": "flat",
+      "pattern": "none",
+      "role": "mass",
+      "figure": true
+    }
+  ],
+  "light": {
+    "key": {
+      "azimuth": 118,
+      "elevation": 38,
+      "behind": false,
+      "color": "#a8c0d8",
+      "intensity": 0.95
+    },
+    "fill": {
+      "near": 0.34,
+      "far": 0.48
+    },
+    "haze": {
+      "color": "#5d727e",
+      "from": 0.18,
+      "to": 0.68
+    },
+    "lamps": [
+      { "x": 0.188, "y": 0.78, "radius": 0.56, "color": "#ff9040", "plane": "play" },
+      { "x": 0.44, "y": 0.54, "radius": 0.50, "color": "#ffaa54", "plane": "play" },
+      { "x": 0.692, "y": 0.59, "radius": 0.50, "color": "#ff8e3c", "plane": "play" },
+      { "x": 0.895, "y": 0.65, "radius": 0.56, "color": "#ffd07a", "plane": "play" },
+      { "x": 0.478, "y": 0.49, "radius": 0.28, "color": "#f0a050", "plane": "bg1" }
+    ],
+    "mirrors": []
+  },
+  "motion": [
+    { "shape": "bonfire_flame", "op": "flicker", "field": "pulse", "amp": 0.01, "period": 0.5 }
+  ],
+  "regions": [
+    { "name": "ground_left", "box": [0.02, 0.88, 0.42, 0.12], "shape": "ground_left" },
+    { "name": "bonfire_arch", "box": [0.02, 0.22, 0.065, 0.66], "shape": "bonfire_arch" },
+    { "name": "mid_pillar", "box": [0.33, 0.20, 0.055, 0.68], "shape": "mid_pillar" },
+    { "name": "bg2_nave_mid", "box": [0.26, 0.14, 0.13, 0.76], "shape": "bg2_nave_mid" }
+  ]
+}

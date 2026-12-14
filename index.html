@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ashen Sanctum — Pixelcore Souls Demo</title>
+<style>
+  html, body {
+    margin: 0; height: 100%; background: #07090d; overflow: hidden;
+    font-family: Georgia, "Times New Roman", serif;
+    user-select: none; -webkit-user-select: none; touch-action: none;
+  }
+  canvas {
+    display: block; width: 100vw; height: 100vh; outline: none;
+    image-rendering: pixelated; image-rendering: crisp-edges;
+  }
+  #loading {
+    position: fixed; inset: 0; z-index: 25;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+    background: radial-gradient(circle at center, #141b24 0%, #07090d 72%);
+    color: #e8cfa0; letter-spacing: 0.22em; text-transform: uppercase; font-size: 14px;
+    transition: opacity 0.35s ease;
+  }
+  #loading.hide { opacity: 0; pointer-events: none; }
+  #loading-sub { font: 11px/1.4 monospace; color: rgba(210, 198, 176, 0.65); letter-spacing: 0.1em; text-transform: none; }
+  #err {
+    position: fixed; left: 12px; right: 12px; top: 50%; transform: translateY(-50%); z-index: 30;
+    color: #ff8080; font: 12px/1.5 monospace; white-space: pre-wrap; text-align: center;
+    pointer-events: none;
+  }
+  #hud {
+    position: fixed; inset: 0; pointer-events: none; z-index: 10;
+    display: flex; flex-direction: column; justify-content: space-between;
+    padding: 14px 16px; box-sizing: border-box;
+  }
+  .hud-top {
+    display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap;
+  }
+  .bars {
+    display: flex; flex-direction: column; gap: 6px;
+    background: rgba(8, 10, 14, 0.62);
+    border: 1px solid rgba(180, 155, 110, 0.30);
+    padding: 8px 12px; border-radius: 2px;
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.55);
+  }
+  .bar-row { display: flex; align-items: center; gap: 8px; }
+  .bar-lbl {
+    width: 22px; font: 600 10px/1 monospace; letter-spacing: 0.08em;
+    color: rgba(215, 202, 176, 0.80);
+  }
+  .bar-track {
+    width: 150px; height: 7px; background: rgba(18, 20, 26, 0.92);
+    border: 1px solid rgba(165, 145, 110, 0.38); position: relative;
+  }
+  .bar-track.stam { width: 124px; height: 6px; }
+  .bar-fill { height: 100%; transition: width 0.08s linear; }
+  .bar-fill.hp { background: linear-gradient(90deg, #68141a, #a8242a 70%, #cf3c3c); }
+  .bar-fill.st { background: linear-gradient(90deg, #224a2c, #3b7c46 75%, #5ca364); }
+  .estus-row {
+    display: flex; align-items: center; gap: 8px; margin-top: 2px;
+    font: 600 11px/1 monospace; color: #e8b86a; letter-spacing: 0.06em;
+  }
+  .estus-gem {
+    display: inline-block; width: 9px; height: 11px;
+    background: linear-gradient(180deg, #ffe390, #e88424);
+    border: 1px solid #f7d588; box-shadow: 0 0 8px rgba(255, 158, 60, 0.65);
+  }
+  .souls-box {
+    background: rgba(8, 10, 14, 0.64);
+    border: 1px solid rgba(180, 155, 110, 0.30);
+    padding: 8px 14px; text-align: right;
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.55);
+  }
+  .area-name {
+    font-size: 13px; letter-spacing: 0.20em; text-transform: uppercase;
+    color: #e4d4b0; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+  }
+  .souls-val {
+    margin-top: 4px; font: 600 12px/1 monospace; color: #f0c97a; letter-spacing: 0.1em;
+  }
+  #banner {
+    position: fixed; left: 0; right: 0; top: 36%;
+    text-align: center; pointer-events: none; z-index: 15;
+    opacity: 0; transform: scale(0.97);
+    transition: opacity 0.65s ease, transform 0.65s ease;
+    background: linear-gradient(90deg, transparent, rgba(5, 6, 9, 0.80) 25%, rgba(5, 6, 9, 0.80) 75%, transparent);
+    padding: 16px 0;
+    border-top: 1px solid rgba(215, 175, 105, 0.24);
+    border-bottom: 1px solid rgba(215, 175, 105, 0.24);
+  }
+  #banner.show { opacity: 1; transform: scale(1); }
+  #banner-title {
+    font-size: clamp(20px, 3.6vw, 38px);
+    letter-spacing: 0.28em; text-transform: uppercase;
+    color: #f3d28a;
+    text-shadow: 0 0 18px rgba(255, 160, 62, 0.55), 0 2px 8px #000;
+  }
+  #banner-sub {
+    margin-top: 6px; font: 11px/1.4 monospace; letter-spacing: 0.16em;
+    color: rgba(226, 214, 190, 0.75); text-transform: uppercase;
+  }
+  #prompt {
+    align-self: center;
+    background: rgba(8, 10, 14, 0.76);
+    border: 1px solid rgba(215, 178, 108, 0.45);
+    padding: 6px 14px; font: 600 11px/1.2 monospace; letter-spacing: 0.12em;
+    color: #f2d9a2; opacity: 0; transition: opacity 0.2s ease;
+  }
+  #prompt.show { opacity: 1; }
+  .hud-bottom {
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+  }
+  .pad {
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    width: 100%; max-width: 680px; pointer-events: auto;
+  }
+  .pad-group { display: flex; gap: 6px; flex-wrap: wrap; }
+  .pad-btn {
+    background: rgba(12, 15, 22, 0.74);
+    border: 1px solid rgba(205, 172, 112, 0.42);
+    color: #f0d7a0; font: 600 11px/1 monospace;
+    padding: 9px 12px; border-radius: 3px; cursor: pointer;
+    letter-spacing: 0.06em;
+  }
+  .pad-btn:active, .pad-btn.active {
+    background: rgba(220, 148, 54, 0.42); border-color: #ffd588; color: #fff;
+  }
+  .controls {
+    background: rgba(8, 10, 14, 0.60);
+    border: 1px solid rgba(150, 140, 120, 0.22);
+    padding: 5px 10px; border-radius: 2px;
+    font: 10px/1.4 monospace; color: rgba(214, 206, 192, 0.76);
+    text-align: center; pointer-events: auto;
+  }
+  .controls kbd {
+    background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(215, 190, 140, 0.32);
+    padding: 1px 4px; border-radius: 2px; color: #f4d898; font-family: monospace;
+  }
+  .controls button {
+    margin-left: 6px; background: rgba(180, 140, 72, 0.18);
+    border: 1px solid rgba(215, 178, 108, 0.4); color: #f2d492;
+    font: 10px/1.2 monospace; padding: 2px 6px; cursor: pointer;
+  }
+</style>
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="Ashen Sanctum — pixelcore WebGL2 Souls-like scene"></canvas>
+<div id="loading">
+  <div>FORGING ASHEN SANCTUM...</div>
+  <div id="loading-sub">Baking procedural WebGL2 gothic ruins &amp; lighting</div>
+</div>
+<div id="hud">
+  <div class="hud-top">
+    <div class="bars">
+      <div class="bar-row"><span class="bar-lbl">HP</span><div class="bar-track"><div id="hp-fill" class="bar-fill hp" style="width:100%"></div></div></div>
+      <div class="bar-row"><span class="bar-lbl">ST</span><div class="bar-track stam"><div id="st-fill" class="bar-fill st" style="width:100%"></div></div></div>
+      <div class="estus-row"><span class="estus-gem"></span><span>ESTUS <span id="estus-n">3</span>/3</span><span id="sentinel-tag" style="margin-left:6px;color:#b8c4cc"></span></div>
+    </div>
+    <div class="souls-box">
+      <div class="area-name">Ashen Sanctum</div>
+      <div class="souls-val">SOULS <span id="souls-n">120</span></div>
+    </div>
+  </div>
+  <div class="hud-bottom">
+    <div id="prompt"></div>
+    <div class="pad">
+      <div class="pad-group">
+        <button class="pad-btn" data-hold="left" type="button">◀</button>
+        <button class="pad-btn" data-hold="right" type="button">▶</button>
+        <button class="pad-btn" data-hold="jump" type="button">JUMP</button>
+      </div>
+      <div class="pad-group">
+        <button class="pad-btn" data-act="slash" type="button">SLASH</button>
+        <button class="pad-btn" data-act="roll" type="button">ROLL</button>
+        <button class="pad-btn" data-act="bonfire" type="button">BONFIRE</button>
+        <button class="pad-btn" data-act="estus" type="button">ESTUS</button>
+      </div>
+    </div>
+    <div class="controls">
+      <kbd>A</kbd><kbd>D</kbd> Move · <kbd>Space</kbd> Jump · <kbd>J</kbd>/<kbd>Click</kbd> Slash · <kbd>Shift</kbd> Roll · <kbd>E</kbd> Bonfire · <kbd>Q</kbd> Estus
+      <button id="btn-hud" type="button">Hide HUD</button>
+    </div>
+  </div>
+</div>
+<div id="banner">
+  <div id="banner-title">ASHEN SANCTUM</div>
+  <div id="banner-sub">PIXELCORE v0.2.0 · WEBGL2 REAL-TIME 2D LIGHTING</div>
+</div>
+<pre id="err"></pre>
+<script>
+  const errEl = document.getElementById('err');
+  const showErr = (m) => {
+    errEl.textContent = String(m);
+    document.getElementById('loading')?.classList.add('hide');
+  };
+  addEventListener('error', (e) => showErr(e.message || e));
+  addEventListener('unhandledrejection', (e) => showErr(e.reason && e.reason.stack || e.reason));
+  const btnHud = document.getElementById('btn-hud');
+  const hud = document.getElementById('hud');
+  let hudHidden = false;
+  btnHud?.addEventListener('click', () => {
+    hudHidden = !hudHidden;
+    hud.querySelector('.hud-top').style.opacity = hudHidden ? '0' : '1';
+    hud.querySelector('.pad').style.opacity = hudHidden ? '0' : '1';
+    btnHud.textContent = hudHidden ? 'Show HUD' : 'Hide HUD';
+    document.getElementById('view')?.focus();
+  });
+</script>
+<script type="module" src="main.js"></script>
+</body>
+</html>
